@@ -1,5 +1,6 @@
 {
   "name": "@step-security/setup-toolchain",
+  "private": true,
   "version": "0.6.4",
   "description": "A GitHub action to setup and cache the proto and moon toolchains.",
   "main": "dist/index.js",
@@ -16,13 +17,14 @@
     "url": "git+https://github.com/step-security/moonrepo-setup-toolchain.git"
   },
   "author": "step-security",
+  "publisher": "step-security",
   "license": "MIT",
   "dependencies": {
     "@actions/cache": "^5.0.5",
     "@actions/core": "^2.0.3",
     "@actions/glob": "^0.5.1",
     "@actions/tool-cache": "^3.0.1",
-    "axios": "^1.18.1",
+    "axios": "^1.23.0",
     "execa": "^5.1.1",
     "yaml": "^2.8.1"
   },
@@ -42,6 +44,11 @@
     "typescript": "^5.9.2"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "homepage": "https://github.com/step-security/moonrepo-setup-toolchain#readme",
+  "bugs": {
+    "url": "https://github.com/step-security/moonrepo-setup-toolchain/issues"
   }
 }
