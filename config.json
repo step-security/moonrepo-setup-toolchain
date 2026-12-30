@@ -5,8 +5,8 @@
   "action_type": "node",
   "upstream": {
     "repository": "moonrepo/setup-toolchain",
-    "synced_tag": "v0.6.4",
-    "synced_commit": "261c62cb5b0f580c7be7c8cd0f023a2e96756095",
+    "synced_tag": "v0.6.5",
+    "synced_commit": "966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc",
     "archived": false
   },
   "build": {

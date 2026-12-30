@@ -51309,7 +51309,7 @@ async function getToolchainCacheKey() {
         // v1
         '.moon/toolchain.yml', 
         // v2
-        '.moon/toolchains.yml', '.config/moon/toolchains.yml');
+        '.moon/toolchains.*', '.config/moon/toolchains.*');
         if (root) {
             const moreFiles = [];
             for (const file of files) {
@@ -51337,20 +51337,30 @@ async function getToolchainCacheKey() {
     }
     return `${getCacheKeyPrefix()}-${process.platform}-${process.arch}-${hasher.digest('hex')}`;
 }
-function getProtoVersion() {
+async function getProtoVersion() {
     const version = core.getInput('proto-version');
     if (version) {
         return version;
     }
     if (isUsingMoon()) {
-        for (const file of [
+        const root = getWorkspaceRoot();
+        const globber = await glob.create([
+            // v1
             '.moon/toolchain.yml',
-            '.moon/toolchains.yml',
-            '.config/moon/toolchains.yml',
-        ]) {
-            const toolchainPath = node_path_1.default.join(getWorkspaceRoot(), file);
+            // v2
+            '.moon/toolchains.*',
+            '.config/moon/toolchains.*',
+        ].join('\n'));
+        for await (const file of globber.globGenerator()) {
+            const toolchainPath = node_path_1.default.join(root, file);
             if (node_fs_1.default.existsSync(toolchainPath)) {
-                const toolchain = yaml_1.default.parse(node_fs_1.default.readFileSync(toolchainPath, 'utf8'));
+                const toolchain = {};
+                if (file.endsWith('.yml') || file.endsWith('.yaml')) {
+                    Object.assign(toolchain, yaml_1.default.parse(node_fs_1.default.readFileSync(toolchainPath, 'utf8')));
+                }
+                else if (file.endsWith('.json')) {
+                    Object.assign(toolchain, JSON.parse(node_fs_1.default.readFileSync(toolchainPath, 'utf8')));
+                }
                 const protoVersion = toolchain?.proto?.version;
                 // Only fully-qualified is allowed
                 if (protoVersion &&
@@ -51366,9 +51376,20 @@ function getProtoVersion() {
 function getMoonVersion() {
     return core.getInput('moon-version') || 'latest';
 }
+function getInstallerEnv(envPrefix, binDir) {
+    const env = { [`${envPrefix}_INSTALL_DIR`]: binDir };
+    const token = core.getInput('github-token');
+    // The installer downloads through the GitHub API when a token is set
+    if (token) {
+        env.GITHUB_TOKEN = token;
+    }
+    return env;
+}
 async function installBin(bin) {
     core.info(`Installing \`${bin}\` globally`);
-    const version = bin === 'proto' ? getProtoVersion() : bin === 'moon' ? getMoonVersion() : 'latest';
+    const version = 
+    // eslint-disable-next-line no-nested-ternary
+    bin === 'proto' ? await getProtoVersion() : bin === 'moon' ? getMoonVersion() : 'latest';
     const scriptName = exports.WINDOWS ? `${bin}.ps1` : `${bin}.sh`;
     const scriptPath = node_path_1.default.join(getProtoHome(), 'temp', scriptName);
     // If the installer already exists, delete it and ensure were using the latest
@@ -51377,6 +51398,7 @@ async function installBin(bin) {
     }
     core.info('Downloading installation script');
     const script = await tc.downloadTool(`https://raw.githubusercontent.com/moonrepo/moon/refs/heads/master/website/static/install/${scriptName}`, scriptPath);
+    // eslint-disable-next-line no-magic-numbers
     await node_fs_1.default.promises.chmod(script, 0o755);
     core.info(`Downloaded script to ${script}`);
     core.info('Executing installation script');
@@ -51384,9 +51406,7 @@ async function installBin(bin) {
     const binPath = node_path_1.default.join(binDir, exports.WINDOWS ? `${bin}.exe` : bin);
     const envPrefix = bin.toUpperCase();
     await (0, execa_1.default)(script, version === 'latest' ? [] : [version], {
-        env: {
-            [`${envPrefix}_INSTALL_DIR`]: binDir,
-        },
+        env: getInstallerEnv(envPrefix, binDir),
         stdio: core.isDebug() || !!process.env[`${envPrefix}_DEBUG`] ? 'inherit' : 'pipe',
     });
     core.info(`Installed binary to ${binPath}`);
@@ -51395,6 +51415,7 @@ async function installBin(bin) {
         const result = await (0, execa_1.default)(binPath, ['--version'], { stdio: 'pipe' });
         if (result.stdout) {
             const v = result.stdout.replace(bin, '').trim();
+            // eslint-disable-next-line require-atomic-updates
             process.env[`${envPrefix}_CLI_VERSION`] = v;
             core.saveState(`${envPrefix}_CLI_VERSION`, v);
             core.info(result.stdout);
